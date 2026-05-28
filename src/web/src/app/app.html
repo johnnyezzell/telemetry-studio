@@ -1,0 +1,58 @@
+<div class="app-shell">
+  <aside class="shell-sidebar" aria-label="Primary navigation">
+    <a class="brand-block" routerLink="/dashboard" aria-label="Telemetry Studio dashboard">
+      <span class="brand-mark" aria-hidden="true">TS</span>
+      <span>
+        <span class="brand-name">{{ productName }}</span>
+        <span class="brand-phase">{{ phaseLabel }}</span>
+      </span>
+    </a>
+
+    <nav class="shell-nav" aria-label="Telemetry sections">
+      @for (item of navItems; track item.path) {
+        <a
+          class="nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="nav-link--active"
+          [routerLinkActiveOptions]="{ exact: true }"
+          [pTooltip]="item.description"
+          tooltipPosition="right"
+        >
+          <i [class]="item.icon" aria-hidden="true"></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <div class="shell-main">
+    <header class="shell-topbar">
+      <div>
+        <p class="eyebrow">Telemetry workspace</p>
+        <p class="topbar-title">Read-only analytics over sanitized sample telemetry.</p>
+      </div>
+
+      <div class="status-strip" aria-label="Environment status">
+        <app-status-tag label="API mediated" tone="ok" icon="pi pi-lock" />
+        <app-status-tag [label]="apiStatusLabel" tone="info" icon="pi pi-database" />
+        <app-status-tag [label]="environmentLabel" tone="neutral" icon="pi pi-desktop" />
+        <a
+          pButton
+          class="health-link"
+          [href]="healthEndpoint"
+          severity="secondary"
+          size="small"
+          pTooltip="Open the ASP.NET Core health endpoint"
+          tooltipPosition="bottom"
+        >
+          <i class="pi pi-heart-pulse" aria-hidden="true"></i>
+          <span>Health</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="content-frame" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>

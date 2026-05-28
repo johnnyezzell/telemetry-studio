@@ -1,0 +1,285 @@
+<section class="feature-page" aria-labelledby="diagnostics-title">
+  <header class="feature-heading">
+    <div>
+      <h1 id="diagnostics-title">Diagnostics</h1>
+      <p>Errors, long frames, and build-to-build regressions with timeline links.</p>
+    </div>
+    <app-status-tag label="Query backed" tone="warn" icon="pi pi-wrench" />
+  </header>
+
+  <app-filter-bar
+    title="Diagnostic filters"
+    description="Shared date, build, platform, and area scope for diagnostic views."
+    [activeFilters]="activeFilters()"
+    (filtersReset)="resetFilters()"
+  >
+    <div class="field-control">
+      <label for="diagnostics-from">From</label>
+      <p-datepicker
+        [(ngModel)]="diagnosticsFilters.from"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="diagnostics-from"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="diagnostics-to">Before</label>
+      <p-datepicker
+        [(ngModel)]="diagnosticsFilters.to"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="diagnostics-to"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="diagnostics-build">Build</label>
+      <p-select
+        [(ngModel)]="diagnosticsFilters.build"
+        [options]="buildOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All builds"
+        [showClear]="true"
+        inputId="diagnostics-build"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="diagnostics-platform">Platform</label>
+      <p-select
+        [(ngModel)]="diagnosticsFilters.platform"
+        [options]="platformOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All platforms"
+        [showClear]="true"
+        inputId="diagnostics-platform"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="diagnostics-area">Area</label>
+      <p-select
+        [(ngModel)]="diagnosticsFilters.area"
+        [options]="areaOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Any area"
+        [showClear]="true"
+        inputId="diagnostics-area"
+      />
+    </div>
+
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      size="small"
+      (click)="applyFilters()"
+      pTooltip="Reload diagnostics with these filters"
+    >
+      <i class="pi pi-filter" aria-hidden="true"></i>
+      <span>Apply</span>
+    </button>
+  </app-filter-bar>
+
+  @switch (viewState()) {
+    @case ('loading') {
+      <div class="metric-grid" aria-label="Diagnostics loading">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <section class="metric-card">
+            <p-skeleton width="45%" height="0.75rem" />
+            <p-skeleton width="70%" height="2rem" />
+            <p-skeleton width="95%" height="1rem" />
+          </section>
+        }
+      </div>
+      <section class="feature-panel" aria-label="Diagnostic tables loading">
+        <p-skeleton width="35%" height="1rem" />
+        <p-skeleton width="100%" height="9rem" />
+      </section>
+    }
+    @case ('error') {
+      @if (error(); as apiError) {
+        <app-state-panel
+          state="error"
+          [title]="apiError.title"
+          [message]="apiError.message"
+          icon="pi pi-exclamation-triangle"
+          actionLabel="Retry"
+          (action)="retry()"
+        />
+      }
+    }
+    @case ('empty') {
+      <app-state-panel
+        state="empty"
+        title="No diagnostic rows"
+        message="The current filters did not match any errors, long frames, or build rows."
+        icon="pi pi-filter-slash"
+      />
+    }
+    @case ('ready') {
+      <div class="metric-grid" aria-label="Diagnostic metrics">
+        @for (metric of metrics(); track metric.label) {
+          <app-metric-card
+            [label]="metric.label"
+            [value]="metric.value"
+            [detail]="metric.detail"
+            [icon]="metric.icon"
+            [tone]="metric.tone"
+          />
+        }
+      </div>
+
+      <div class="analytics-grid">
+        @if (errors(); as errorRows) {
+          <section class="feature-panel table-panel" aria-labelledby="errors-title">
+            <div class="panel-heading">
+              <h2 id="errors-title">Errors And Exceptions</h2>
+              <span>{{ formatCount(errorRows.totalCount) }} rows</span>
+            </div>
+            <p-table [value]="errorItems()" responsiveLayout="scroll">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Area</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Session</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-row>
+                <tr>
+                  <td>{{ formatDate(row.timestamp) }}</td>
+                  <td>{{ row.player.displayName }}</td>
+                  <td>{{ row.area ?? 'n/a' }}</td>
+                  <td><p-tag [value]="row.severity" severity="danger" [rounded]="true" /></td>
+                  <td>{{ row.label }}</td>
+                  <td>
+                    <a
+                      class="table-link"
+                      [routerLink]="['/sessions', row.sessionId]"
+                      [queryParams]="sessionQueryParams()"
+                      [fragment]="row.timelineAnchor"
+                    >
+                      Timeline
+                    </a>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </section>
+        }
+
+        @if (longFrames(); as frameRows) {
+          <section class="feature-panel table-panel" aria-labelledby="long-frames-title">
+            <div class="panel-heading">
+              <h2 id="long-frames-title">Long Frames</h2>
+              <span>{{ formatCount(frameRows.totalCount) }} rows</span>
+            </div>
+            <p-table [value]="longFrameItems()" responsiveLayout="scroll">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th scope="col">Frame</th>
+                  <th scope="col">Player</th>
+                  <th scope="col">Area</th>
+                  <th scope="col">Build</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Session</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-row>
+                <tr>
+                  <td>{{ formatMilliseconds(row.value) }}</td>
+                  <td>{{ row.player.displayName }}</td>
+                  <td>{{ row.area ?? 'n/a' }}</td>
+                  <td>
+                    <p-tag [value]="row.buildVersion" severity="secondary" [rounded]="true" />
+                  </td>
+                  <td><p-tag [value]="row.platform" severity="info" [rounded]="true" /></td>
+                  <td>
+                    <a
+                      class="table-link"
+                      [routerLink]="['/sessions', row.sessionId]"
+                      [queryParams]="sessionQueryParams()"
+                      [fragment]="row.timelineAnchor"
+                    >
+                      Timeline
+                    </a>
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </section>
+        }
+      </div>
+
+      @if (regressions(); as regressionRows) {
+        <section class="feature-panel table-panel" aria-labelledby="regressions-title">
+          <div class="panel-heading">
+            <h2 id="regressions-title">Build Regression View</h2>
+            <span>{{ formatCount(regressionRows.builds.length) }} builds</span>
+          </div>
+          <p-table [value]="regressionItems()" responsiveLayout="scroll">
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">Build</th>
+                <th scope="col">Sessions</th>
+                <th scope="col">Errors</th>
+                <th scope="col">Long Frames</th>
+                <th scope="col">Deaths</th>
+                <th scope="col">Avg Duration</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-build>
+              <tr>
+                <td>
+                  <strong>{{ build.buildVersion }}</strong>
+                </td>
+                <td>{{ formatCount(build.sessionCount) }}</td>
+                <td>
+                  {{ formatCount(build.errorCount) }}
+                  <p-tag
+                    [value]="formatDelta(build.errorDelta)"
+                    [severity]="deltaSeverity(build.errorDelta)"
+                    [rounded]="true"
+                  />
+                </td>
+                <td>
+                  {{ formatCount(build.longFrameCount) }}
+                  <p-tag
+                    [value]="formatDelta(build.longFrameDelta)"
+                    [severity]="deltaSeverity(build.longFrameDelta)"
+                    [rounded]="true"
+                  />
+                </td>
+                <td>
+                  {{ formatCount(build.deathCount) }}
+                  <p-tag
+                    [value]="formatDelta(build.deathDelta)"
+                    [severity]="deltaSeverity(build.deathDelta)"
+                    [rounded]="true"
+                  />
+                </td>
+                <td>
+                  {{ formatMinutes(build.averageDurationSeconds) }}
+                  <p-tag
+                    [value]="formatDelta(build.averageDurationDeltaSeconds)"
+                    [severity]="deltaSeverity(build.averageDurationDeltaSeconds)"
+                    [rounded]="true"
+                  />
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </section>
+      }
+    }
+  }
+</section>

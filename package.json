@@ -1,0 +1,30 @@
+{
+  "name": "telemetry-studio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "ci:install": "npm ci --prefix src/web && npm ci --prefix tests/e2e && dotnet restore TelemetryStudio.sln",
+    "install": "npm install --prefix src/web && npm install --prefix tests/e2e && dotnet restore TelemetryStudio.sln",
+    "start": "npm run dev",
+    "dev": "node tools/dev/start-dev.mjs",
+    "format": "npm run format --prefix src/web && npm run format --prefix tests/e2e && npm exec --prefix src/web -- prettier --write \"tools/**/*.mjs\" \".github/**/*.yml\" \"*.md\" && dotnet format TelemetryStudio.sln",
+    "format:check": "npm run format:check --prefix src/web && npm run format:check --prefix tests/e2e && npm exec --prefix src/web -- prettier --check \"tools/**/*.mjs\" \".github/**/*.yml\" \"*.md\" && dotnet format TelemetryStudio.sln --verify-no-changes --verbosity minimal",
+    "lint": "npm run lint --prefix src/web && dotnet format TelemetryStudio.sln --verify-no-changes --verbosity minimal",
+    "test": "npm run test --prefix src/web && dotnet test TelemetryStudio.sln --no-restore && npm run test:tools",
+    "test:tools": "node --test tools/build/build-output-smoke-lib.test.mjs tools/coverage/coverage-summary-lib.test.mjs tools/dev/start-dev-lib.test.mjs tools/safety/sample-data-safety-lib.test.mjs",
+    "coverage": "npm run coverage:web && npm run coverage:api && npm run coverage:tools && npm run coverage:summary",
+    "coverage:web": "npm run coverage --prefix src/web",
+    "coverage:api": "dotnet test tests/api/TelemetryStudio.Api.Tests.csproj --no-restore /p:CollectCoverage=true /p:Threshold=100 /p:ThresholdType=line%2cbranch /p:CoverletOutput=../../coverage/api/ /p:CoverletOutputFormat=opencover /p:ExcludeByFile=\"**/Program.cs\"",
+    "coverage:tools": "node --test --experimental-test-coverage --test-coverage-include=tools/**/*.mjs --test-coverage-exclude=tools/**/*.test.mjs --test-coverage-exclude=tools/**/check-*.mjs --test-coverage-exclude=tools/dev/start-dev.mjs --test-coverage-exclude=tools/**/write-*.mjs --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tools/build/build-output-smoke-lib.test.mjs tools/coverage/coverage-summary-lib.test.mjs tools/dev/start-dev-lib.test.mjs tools/safety/sample-data-safety-lib.test.mjs",
+    "coverage:summary": "node tools/coverage/write-coverage-summary.mjs",
+    "sample-data:check": "node tools/safety/check-sample-data.mjs",
+    "e2e": "npm run e2e --prefix tests/e2e",
+    "build": "npm run build --prefix src/web && dotnet build TelemetryStudio.sln --no-restore",
+    "build:production": "npm run build --prefix src/web -- --configuration production && dotnet publish src/api/TelemetryStudio.Api.csproj --configuration Release --no-restore --output artifacts/api-publish && npm run smoke:build",
+    "smoke:build": "node tools/build/check-build-output.mjs"
+  },
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
+  }
+}

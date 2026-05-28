@@ -1,0 +1,22 @@
+<section class="state-panel" [attr.aria-busy]="state() === 'loading'">
+  @switch (state()) {
+    @case ('loading') {
+      <p-progress-spinner ariaLabel="Loading telemetry" />
+    }
+    @case ('ready') {
+      <ng-content />
+    }
+    @default {
+      <span class="state-panel__title">
+        <i [class]="icon()" aria-hidden="true"></i>
+        {{ title() }}
+      </span>
+      <p class="state-panel__message">{{ message() }}</p>
+      @if (actionLabel()) {
+        <button pButton type="button" size="small" (click)="emitAction()">
+          {{ actionLabel() }}
+        </button>
+      }
+    }
+  }
+</section>

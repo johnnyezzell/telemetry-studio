@@ -1,0 +1,8 @@
+<article [class]="className()">
+  <div class="metric-card__header">
+    <span>{{ label() }}</span>
+    <i [class]="icon()" aria-hidden="true"></i>
+  </div>
+  <strong class="metric-card__value">{{ value() }}</strong>
+  <p class="metric-card__detail">{{ detail() }}</p>
+</article>

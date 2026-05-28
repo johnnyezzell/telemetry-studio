@@ -1,0 +1,28 @@
+<section class="filter-bar" aria-label="Filter controls">
+  <div class="filter-bar__title">
+    <strong>{{ title() }}</strong>
+    <span>{{ description() }}</span>
+  </div>
+
+  <div class="filter-bar__controls">
+    <ng-content />
+
+    @if (hasFilters()) {
+      @for (filter of activeFilters(); track filter.label) {
+        <p-tag [value]="filter.value" severity="info" [rounded]="true" />
+      }
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        size="small"
+        (click)="resetFilters()"
+        aria-label="Reset filters"
+      >
+        <i class="pi pi-filter-slash" aria-hidden="true"></i>
+      </button>
+    } @else {
+      <p-tag value="No filters" severity="secondary" [rounded]="true" />
+    }
+  </div>
+</section>

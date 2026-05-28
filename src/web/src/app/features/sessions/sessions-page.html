@@ -1,0 +1,311 @@
+<section class="feature-page" aria-labelledby="sessions-title">
+  <header class="feature-heading">
+    <div>
+      <h1 id="sessions-title">Sessions</h1>
+      <p>Filter, sort, share, and drill into sanitized playtest sessions.</p>
+    </div>
+    <app-status-tag label="Query backed" tone="ok" icon="pi pi-table" />
+  </header>
+
+  <app-filter-bar
+    title="Session filters"
+    description="URL-backed filters for session search and drilldown context."
+    [activeFilters]="activeFilters()"
+    (filtersReset)="resetFilters()"
+  >
+    <div class="field-control">
+      <label for="sessions-from">From</label>
+      <p-datepicker
+        [(ngModel)]="sessionFilters.from"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="sessions-from"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-to">Before</label>
+      <p-datepicker
+        [(ngModel)]="sessionFilters.to"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="sessions-to"
+      />
+    </div>
+
+    <div class="field-control field-control--wide">
+      <label for="sessions-player">Player</label>
+      <input
+        id="sessions-player"
+        pInputText
+        type="search"
+        [(ngModel)]="sessionFilters.player"
+        placeholder="Alias"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-build">Build</label>
+      <p-select
+        [(ngModel)]="sessionFilters.build"
+        [options]="buildOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All builds"
+        [showClear]="true"
+        inputId="sessions-build"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-platform">Platform</label>
+      <p-select
+        [(ngModel)]="sessionFilters.platform"
+        [options]="platformOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All platforms"
+        [showClear]="true"
+        inputId="sessions-platform"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-area">Area</label>
+      <p-select
+        [(ngModel)]="sessionFilters.area"
+        [options]="areaOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Any area"
+        [showClear]="true"
+        inputId="sessions-area"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-deaths">Deaths</label>
+      <p-select
+        [(ngModel)]="sessionFilters.hasDeaths"
+        [options]="booleanOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Any"
+        [showClear]="true"
+        inputId="sessions-deaths"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="sessions-errors">Errors</label>
+      <p-select
+        [(ngModel)]="sessionFilters.hasErrors"
+        [options]="booleanOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Any"
+        [showClear]="true"
+        inputId="sessions-errors"
+      />
+    </div>
+
+    <div class="field-control field-control--compact">
+      <label for="sessions-min-duration">Min sec</label>
+      <p-inputnumber
+        [(ngModel)]="sessionFilters.minDuration"
+        [min]="0"
+        [showButtons]="true"
+        inputId="sessions-min-duration"
+      />
+    </div>
+
+    <div class="field-control field-control--compact">
+      <label for="sessions-max-duration">Max sec</label>
+      <p-inputnumber
+        [(ngModel)]="sessionFilters.maxDuration"
+        [min]="0"
+        [showButtons]="true"
+        inputId="sessions-max-duration"
+      />
+    </div>
+
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      size="small"
+      (click)="applyFilters()"
+      pTooltip="Update the session URL and results"
+    >
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <span>Search</span>
+    </button>
+  </app-filter-bar>
+
+  @switch (viewState()) {
+    @case ('loading') {
+      <section class="feature-panel" aria-label="Session results loading">
+        <p-skeleton width="16rem" height="1rem" />
+        @for (row of [1, 2, 3, 4]; track row) {
+          <p-skeleton width="100%" height="2.75rem" />
+        }
+      </section>
+    }
+    @case ('error') {
+      @if (error(); as apiError) {
+        <app-state-panel
+          state="error"
+          [title]="apiError.title"
+          [message]="apiError.message"
+          icon="pi pi-exclamation-triangle"
+          actionLabel="Retry"
+          (action)="retry()"
+        />
+      }
+    }
+    @case ('empty') {
+      <app-state-panel
+        state="empty"
+        title="No sessions match"
+        message="Try clearing a filter or widening the duration and date range."
+        icon="pi pi-filter-slash"
+      />
+    }
+    @case ('ready') {
+      @if (sessionList(); as result) {
+        <section class="feature-panel table-panel" aria-labelledby="session-results-title">
+          <div class="panel-heading">
+            <h2 id="session-results-title">Session Results</h2>
+            <span>{{ formatCount(result.totalCount) }} matches</span>
+          </div>
+
+          <p-table [value]="sessionItems()" responsiveLayout="scroll">
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('startedAt')"
+                    pTooltip="Sort by session start time"
+                  >
+                    Started
+                    <i [class]="sortIcon('startedAt')" aria-hidden="true"></i>
+                  </button>
+                </th>
+                <th scope="col">Player</th>
+                <th scope="col">Build</th>
+                <th scope="col">Platform</th>
+                <th scope="col">Route</th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('durationSeconds')"
+                    pTooltip="Sort by session duration"
+                  >
+                    Duration
+                    <i [class]="sortIcon('durationSeconds')" aria-hidden="true"></i>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('killCount')"
+                    pTooltip="Sort by kills"
+                  >
+                    Kills
+                    <i [class]="sortIcon('killCount')" aria-hidden="true"></i>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('deathCount')"
+                    pTooltip="Sort by deaths"
+                  >
+                    Deaths
+                    <i [class]="sortIcon('deathCount')" aria-hidden="true"></i>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('errorCount')"
+                    pTooltip="Sort by errors"
+                  >
+                    Errors
+                    <i [class]="sortIcon('errorCount')" aria-hidden="true"></i>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    class="table-sort-button"
+                    (click)="changeSort('eventCount')"
+                    pTooltip="Sort by event count"
+                  >
+                    Events
+                    <i [class]="sortIcon('eventCount')" aria-hidden="true"></i>
+                  </button>
+                </th>
+              </tr>
+            </ng-template>
+
+            <ng-template pTemplate="body" let-session>
+              <tr>
+                <td>
+                  <a
+                    class="table-link"
+                    [routerLink]="['/sessions', session.sessionId]"
+                    [queryParams]="sessionQueryParams(session)"
+                  >
+                    {{ formatDate(session.startedAt) }}
+                  </a>
+                </td>
+                <td>
+                  <a class="table-link" [routerLink]="['/players', session.player.lookupId]">
+                    {{ session.player.displayName }}
+                  </a>
+                  @if (session.player.hasLinkedSteamAccount) {
+                    <i class="pi pi-link linked-account-icon" aria-label="Linked Steam account"></i>
+                  }
+                </td>
+                <td>
+                  <p-tag [value]="session.buildVersion" severity="secondary" [rounded]="true" />
+                </td>
+                <td><p-tag [value]="session.platform" severity="info" [rounded]="true" /></td>
+                <td>{{ session.firstArea }} -> {{ session.lastArea }}</td>
+                <td>{{ formatMinutes(session.durationSeconds) }}</td>
+                <td>{{ formatCount(session.killCount) }}</td>
+                <td>{{ formatCount(session.deathCount) }}</td>
+                <td>{{ formatCount(session.errorCount) }}</td>
+                <td>
+                  <p-tag
+                    [value]="formatCount(session.eventCount)"
+                    [severity]="rowSeverity(session)"
+                    [rounded]="true"
+                  />
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+
+          <p-paginator
+            [first]="pageFirst()"
+            [rows]="currentQuery().pageSize"
+            [totalRecords]="result.totalCount"
+            [rowsPerPageOptions]="pageSizeOptions"
+            (onPageChange)="pageChanged($event)"
+          />
+        </section>
+      }
+    }
+  }
+</section>

@@ -1,0 +1,230 @@
+<section class="feature-page" aria-labelledby="players-title">
+  <header class="feature-heading">
+    <div>
+      <h1 id="players-title">Players</h1>
+      <p>Alias-first player history with safe drilldowns into session evidence.</p>
+    </div>
+    <app-status-tag label="Identity safe" tone="ok" icon="pi pi-user" />
+  </header>
+
+  @switch (viewState()) {
+    @case ('loading') {
+      <section class="feature-panel" aria-label="Players loading">
+        <p-skeleton width="14rem" height="1.2rem" />
+        @for (row of [1, 2, 3, 4]; track row) {
+          <p-skeleton width="100%" height="2.75rem" />
+        }
+      </section>
+    }
+    @case ('error') {
+      @if (error(); as apiError) {
+        <app-state-panel
+          state="error"
+          [title]="apiError.title"
+          [message]="apiError.message"
+          icon="pi pi-exclamation-triangle"
+          actionLabel="Retry"
+          (action)="retry()"
+        />
+      }
+    }
+    @case ('empty') {
+      <app-state-panel
+        state="empty"
+        title="No players found"
+        message="The current sanitized sample data did not return any player sessions."
+        icon="pi pi-users"
+      />
+    }
+    @case ('ready') {
+      <section class="feature-panel table-panel" aria-labelledby="player-roster-title">
+        <div class="panel-heading">
+          <h2 id="player-roster-title">Player Roster</h2>
+          <span>{{ formatCount(roster().length) }} aliases</span>
+        </div>
+
+        <p-table [value]="roster()" responsiveLayout="scroll">
+          <ng-template pTemplate="header">
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col">Sessions</th>
+              <th scope="col">Playtime</th>
+              <th scope="col">Last Played</th>
+              <th scope="col">Kills</th>
+              <th scope="col">Deaths</th>
+              <th scope="col">Errors</th>
+              <th scope="col">Long Frames</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-row>
+            <tr>
+              <td>
+                <a class="table-link" [routerLink]="['/players', row.player.lookupId]">
+                  {{ row.player.displayName }}
+                </a>
+                @if (row.player.hasLinkedSteamAccount) {
+                  <i class="pi pi-link linked-account-icon" aria-label="Linked account"></i>
+                }
+              </td>
+              <td>{{ formatCount(row.sessionCount) }}</td>
+              <td>{{ formatMinutes(row.totalPlaytimeSeconds) }}</td>
+              <td>{{ formatDate(row.lastPlayedAt) }}</td>
+              <td>{{ formatCount(row.killCount) }}</td>
+              <td>{{ formatCount(row.deathCount) }}</td>
+              <td>{{ formatCount(row.errorCount) }}</td>
+              <td>{{ formatCount(row.longFrameCount) }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </section>
+
+      @if (selectedPlayer(); as player) {
+        <section class="player-detail" aria-label="Player detail">
+          <div class="metric-grid">
+            @for (metric of metrics(); track metric.label) {
+              <app-metric-card
+                [label]="metric.label"
+                [value]="metric.value"
+                [detail]="metric.detail"
+                [icon]="metric.icon"
+                [tone]="metric.tone"
+              />
+            }
+          </div>
+
+          <section class="feature-panel" aria-labelledby="player-identity-title">
+            <div class="panel-heading">
+              <h2 id="player-identity-title">{{ player.player.displayName }}</h2>
+              <div class="tag-row">
+                @if (player.player.hasLinkedSteamAccount) {
+                  <p-tag value="Linked account" severity="success" [rounded]="true" />
+                }
+                <p-tag value="Raw ids hidden" severity="secondary" [rounded]="true" />
+              </div>
+            </div>
+            <p>{{ player.identifierPolicy.message }}</p>
+          </section>
+
+          <div class="analytics-grid">
+            <section class="feature-panel chart-panel" aria-labelledby="player-builds-title">
+              <h2 id="player-builds-title">Build Mix</h2>
+              <ol class="breakdown-list">
+                @for (build of player.builds; track build.key) {
+                  <li>
+                    <span class="breakdown-list__label">{{ build.key }}</span>
+                    <span class="bar-meter" aria-hidden="true">
+                      <span
+                        class="bar-meter__fill"
+                        [style.width.%]="(build.sessionCount / player.sessionCount) * 100"
+                      ></span>
+                    </span>
+                    <strong>{{ formatCount(build.sessionCount) }}</strong>
+                  </li>
+                }
+              </ol>
+            </section>
+
+            <section class="feature-panel chart-panel" aria-labelledby="player-platforms-title">
+              <h2 id="player-platforms-title">Platform Mix</h2>
+              <ol class="breakdown-list">
+                @for (platform of player.platforms; track platform.key) {
+                  <li>
+                    <span class="breakdown-list__label">{{ platform.key }}</span>
+                    <span class="bar-meter" aria-hidden="true">
+                      <span
+                        class="bar-meter__fill bar-meter__fill--platform"
+                        [style.width.%]="(platform.sessionCount / player.sessionCount) * 100"
+                      ></span>
+                    </span>
+                    <strong>{{ formatCount(platform.sessionCount) }}</strong>
+                  </li>
+                }
+              </ol>
+            </section>
+          </div>
+
+          <section class="feature-panel" aria-labelledby="player-anomalies-title">
+            <div class="panel-heading">
+              <h2 id="player-anomalies-title">Recent Anomalies</h2>
+              <span>{{ formatCount(player.recentAnomalies.length) }}</span>
+            </div>
+            <ul class="evidence-list">
+              @for (anomaly of player.recentAnomalies; track anomaly.sequenceId) {
+                <li>
+                  <div>
+                    <strong>{{ anomaly.label }}</strong>
+                    <span>{{ anomaly.kind }} in {{ anomaly.area ?? 'unknown area' }}</span>
+                  </div>
+                  <a
+                    pButton
+                    severity="secondary"
+                    size="small"
+                    [routerLink]="['/sessions', anomaly.sessionId]"
+                    [fragment]="'event-' + anomaly.sequenceId"
+                    pTooltip="Open the anchored timeline event"
+                  >
+                    <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                    <span>Session</span>
+                  </a>
+                </li>
+              } @empty {
+                <li>
+                  <div>
+                    <strong>No recent anomalies</strong>
+                    <span>This player has no deaths, errors, or long frames in scope.</span>
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+
+          <section class="feature-panel table-panel" aria-labelledby="player-sessions-title">
+            <div class="panel-heading">
+              <h2 id="player-sessions-title">Session History</h2>
+              <span>{{ formatCount(player.sessions.length) }} sessions</span>
+            </div>
+            <p-table [value]="selectedPlayerSessions()" responsiveLayout="scroll">
+              <ng-template pTemplate="header">
+                <tr>
+                  <th scope="col">Started</th>
+                  <th scope="col">Build</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Route</th>
+                  <th scope="col">Duration</th>
+                  <th scope="col">Flags</th>
+                </tr>
+              </ng-template>
+              <ng-template pTemplate="body" let-session>
+                <tr>
+                  <td>
+                    <a class="table-link" [routerLink]="['/sessions', session.sessionId]">
+                      {{ formatDate(session.startedAt) }}
+                    </a>
+                  </td>
+                  <td>
+                    <p-tag [value]="session.buildVersion" severity="secondary" [rounded]="true" />
+                  </td>
+                  <td><p-tag [value]="session.platform" severity="info" [rounded]="true" /></td>
+                  <td>{{ session.firstArea }} -> {{ session.lastArea }}</td>
+                  <td>{{ formatMinutes(session.durationSeconds) }}</td>
+                  <td>
+                    {{
+                      formatCount(session.deathCount + session.errorCount + session.longFrameCount)
+                    }}
+                  </td>
+                </tr>
+              </ng-template>
+            </p-table>
+          </section>
+        </section>
+      } @else {
+        <app-state-panel
+          state="empty"
+          title="Select a player"
+          message="Choose an alias from the roster to load detailed play history and anomaly links."
+          icon="pi pi-user-plus"
+        />
+      }
+    }
+  }
+</section>

@@ -1,0 +1,31 @@
+.DS_Store
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Angular
+src/web/.angular/
+src/web/coverage/
+src/web/dist/
+
+# Playwright
+tests/e2e/node_modules/
+tests/e2e/playwright-report/
+tests/e2e/test-results/
+
+# .NET
+bin/
+obj/
+artifacts/
+TestResults/
+coverage/
+coverage.json
+coverage.*.xml
+
+# Local configuration
+*.local.json
+.env
+.env.*
+!.env.example
+

@@ -1,0 +1,285 @@
+<section class="feature-page" aria-labelledby="design-insights-title">
+  <header class="feature-heading">
+    <div>
+      <h1 id="design-insights-title">Design Insights</h1>
+      <p>Area pacing, death sources, enemy pressure, boss summaries, and drop-off signals.</p>
+    </div>
+    <app-status-tag label="Balance views" tone="info" icon="pi pi-sparkles" />
+  </header>
+
+  <app-filter-bar
+    title="Design insight filters"
+    description="Scope pacing and balance questions by date, build, platform, or area."
+    [activeFilters]="activeFilters()"
+    (filtersReset)="resetFilters()"
+  >
+    <div class="field-control">
+      <label for="design-from">From</label>
+      <p-datepicker
+        [(ngModel)]="designFilters.from"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="design-from"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="design-to">Before</label>
+      <p-datepicker
+        [(ngModel)]="designFilters.to"
+        dateFormat="yy-mm-dd"
+        [showIcon]="true"
+        appendTo="body"
+        inputId="design-to"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="design-build">Build</label>
+      <p-select
+        [(ngModel)]="designFilters.build"
+        [options]="buildOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All builds"
+        [showClear]="true"
+        inputId="design-build"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="design-platform">Platform</label>
+      <p-select
+        [(ngModel)]="designFilters.platform"
+        [options]="platformOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="All platforms"
+        [showClear]="true"
+        inputId="design-platform"
+      />
+    </div>
+
+    <div class="field-control">
+      <label for="design-area">Area</label>
+      <p-select
+        [(ngModel)]="designFilters.area"
+        [options]="areaOptions"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Any area"
+        [showClear]="true"
+        inputId="design-area"
+      />
+    </div>
+
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      size="small"
+      (click)="applyFilters()"
+      pTooltip="Reload design insight views"
+    >
+      <i class="pi pi-filter" aria-hidden="true"></i>
+      <span>Apply</span>
+    </button>
+  </app-filter-bar>
+
+  @switch (viewState()) {
+    @case ('loading') {
+      <div class="metric-grid" aria-label="Design insights loading">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <section class="metric-card">
+            <p-skeleton width="45%" height="0.75rem" />
+            <p-skeleton width="70%" height="2rem" />
+            <p-skeleton width="95%" height="1rem" />
+          </section>
+        }
+      </div>
+      <section class="feature-panel" aria-label="Design insight tables loading">
+        <p-skeleton width="35%" height="1rem" />
+        <p-skeleton width="100%" height="9rem" />
+      </section>
+    }
+    @case ('error') {
+      @if (error(); as apiError) {
+        <app-state-panel
+          state="error"
+          [title]="apiError.title"
+          [message]="apiError.message"
+          icon="pi pi-exclamation-triangle"
+          actionLabel="Retry"
+          (action)="retry()"
+        />
+      }
+    }
+    @case ('empty') {
+      <app-state-panel
+        state="empty"
+        title="No design insight rows"
+        message="The current filters did not match any pacing, death, combat, or boss rows."
+        icon="pi pi-filter-slash"
+      />
+    }
+    @case ('ready') {
+      <div class="metric-grid" aria-label="Design insight metrics">
+        @for (metric of metrics(); track metric.label) {
+          <app-metric-card
+            [label]="metric.label"
+            [value]="metric.value"
+            [detail]="metric.detail"
+            [icon]="metric.icon"
+            [tone]="metric.tone"
+          />
+        }
+      </div>
+
+      @if (pacing(); as pacingRows) {
+        <section class="feature-panel table-panel" aria-labelledby="area-pacing-title">
+          <div class="panel-heading">
+            <h2 id="area-pacing-title">Area Pacing Comparison</h2>
+            <span>{{ formatCount(pacingRows.areas.length) }} areas</span>
+          </div>
+          <p-table [value]="areaRows()" responsiveLayout="scroll">
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">Area</th>
+                <th scope="col">Sessions</th>
+                <th scope="col">Completions</th>
+                <th scope="col">Avg Segment</th>
+                <th scope="col">Avg Complete</th>
+                <th scope="col">Flags</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-area>
+              <tr>
+                <td>
+                  <strong>{{ area.area }}</strong>
+                  <span class="inline-meter" aria-hidden="true">
+                    <span
+                      [style.width.%]="
+                        barWidth(area.averageSegmentSeconds, maxAreaDuration(pacingRows))
+                      "
+                    ></span>
+                  </span>
+                </td>
+                <td>{{ formatCount(area.sessionCount) }}</td>
+                <td>{{ formatCount(area.completionCount) }}</td>
+                <td>{{ formatMinutes(area.averageSegmentSeconds) }}</td>
+                <td>{{ formatMinutes(area.averageCompletionSeconds) }}</td>
+                <td>
+                  {{ formatCount(area.deathCount + area.errorCount + area.longFrameCount) }}
+                </td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </section>
+
+        <section class="feature-panel" aria-labelledby="dropoff-title">
+          <div class="panel-heading">
+            <h2 id="dropoff-title">Drop-Off Indicators</h2>
+            <span>{{ formatCount(pacingRows.dropOffs.length) }} rows</span>
+          </div>
+          <ol class="evidence-list">
+            @for (dropOff of pacingRows.dropOffs; track dropOff.area) {
+              <li>
+                <div>
+                  <strong>{{ dropOff.area }}</strong>
+                  <span
+                    >{{ formatCount(dropOff.endedHereCount) }} of
+                    {{ formatCount(dropOff.sessionCount) }} sessions ended here</span
+                  >
+                </div>
+                <p-tag
+                  [value]="formatPercent(dropOff.dropOffRate)"
+                  severity="warn"
+                  [rounded]="true"
+                />
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
+      @if (deathSources(); as combatRows) {
+        <div class="analytics-grid">
+          <section class="feature-panel" aria-labelledby="death-source-title">
+            <div class="panel-heading">
+              <h2 id="death-source-title">Death Sources</h2>
+              <span>{{ formatCount(combatRows.deathSources.length) }} sources</span>
+            </div>
+            <ol class="evidence-list">
+              @for (source of combatRows.deathSources; track source.source) {
+                <li>
+                  <div>
+                    <strong>{{ source.source }}</strong>
+                    <span>{{ formatCount(source.sessionCount) }} sessions</span>
+                  </div>
+                  <span class="inline-meter inline-meter--wide" aria-hidden="true">
+                    <span
+                      [style.width.%]="barWidth(source.deathCount, maxDeathCount(combatRows))"
+                    ></span>
+                  </span>
+                  <p-tag
+                    [value]="formatCount(source.deathCount)"
+                    severity="danger"
+                    [rounded]="true"
+                  />
+                </li>
+              }
+            </ol>
+          </section>
+
+          <section class="feature-panel" aria-labelledby="enemy-kills-title">
+            <div class="panel-heading">
+              <h2 id="enemy-kills-title">Enemy Kill Breakdown</h2>
+              <span>{{ formatCount(combatRows.enemyKills.length) }} enemies</span>
+            </div>
+            <ol class="evidence-list">
+              @for (enemy of combatRows.enemyKills; track enemy.enemyType) {
+                <li>
+                  <div>
+                    <strong>{{ enemy.enemyType }}</strong>
+                    <span>{{ formatCount(enemy.energyDropped) }} energy dropped</span>
+                  </div>
+                  <p-tag [value]="formatCount(enemy.killCount)" severity="warn" [rounded]="true" />
+                </li>
+              }
+            </ol>
+          </section>
+        </div>
+
+        <section class="feature-panel table-panel" aria-labelledby="boss-summary-title">
+          <div class="panel-heading">
+            <h2 id="boss-summary-title">Boss Event Summaries</h2>
+            <span>{{ formatCount(combatRows.bosses.length) }} bosses</span>
+          </div>
+          <p-table [value]="bossRows()" responsiveLayout="scroll">
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">Boss</th>
+                <th scope="col">Events</th>
+                <th scope="col">Defeats</th>
+                <th scope="col">Avg Defeat</th>
+                <th scope="col">Damage</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-boss>
+              <tr>
+                <td>
+                  <strong>{{ boss.bossName }}</strong>
+                </td>
+                <td>{{ formatCount(boss.eventCount) }}</td>
+                <td>{{ formatCount(boss.defeatedCount) }}</td>
+                <td>{{ formatMinutes(boss.averageDefeatSeconds) }}</td>
+                <td>{{ formatCount(boss.damageTotal) }}</td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </section>
+      }
+    }
+  }
+</section>
